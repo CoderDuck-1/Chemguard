@@ -1,1 +1,1 @@
-This repo is for hackthon
+HackRust Hackathon Repo
