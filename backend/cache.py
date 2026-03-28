@@ -31,7 +31,6 @@ def get_cached(smiles: str) -> dict | None:
 
     return None
 
-
 # -----------------------------
 # SET CACHE (Single Prediction)
 # -----------------------------
