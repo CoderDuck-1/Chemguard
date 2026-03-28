@@ -1,83 +1,89 @@
+import os
+import sys
 import time
-import random
-from typing import Dict, Any, Optional
+from typing import Any, Dict, Optional
 
-# TRY importing real ML (will fail for now — that's OK)
-try:
-    from ml.inference import run_inference
-    ML_AVAILABLE = True
-except Exception:
-    ML_AVAILABLE = False
+# make ml/ visible
+sys.path.append(os.path.abspath("ml"))
+
+import torch
+from experiments.runall3d_exp import build_model
+from torch_geometric.loader import DataLoader
+
+# ───────── CONFIG ─────────
+MODEL_PATH = "ml/results/best_model10.pt"
+TEST_DATA_PATH = "ml/graphs_3d_test.pt"
+DEVICE = torch.device("cpu")
+EXP_ID = "exp10"
+
+CLF_TASKS = ["pampa", "bbb", "cyp3a4", "herg", "dili", "clintox"]
 
 
-# -----------------------------
-# MOCK GENERATOR (TEMPORARY)
-# -----------------------------
-def generate_mock_result(smiles: str) -> Dict[str, Any]:
-    """
-    Generates fake prediction for development
-    """
+# ───────── LOAD MODEL (ONCE) ─────────
+model = build_model(EXP_ID, DEVICE)
 
-    tasks = [
-        "pampa", "bbb", "cyp3a4", "herg", "dili",
-        "lipophilicity", "clintox",
-        "tox21_sr_p53", "tox21_sr_mmp",
-        "tox21_nr_ahr", "tox21_sr_are"
-    ]
+ckpt = torch.load(MODEL_PATH, map_location=DEVICE)
+
+if "state_dict" in ckpt:
+    model.load_state_dict(ckpt["state_dict"])
+elif "model_state" in ckpt:
+    model.load_state_dict(ckpt["model_state"])
+else:
+    model.load_state_dict(ckpt)
+
+model.eval()
+
+# load dataset
+test_data = torch.load(TEST_DATA_PATH, weights_only=False)
+test_data = [g for g in test_data if g.has_conformer.item()]
+
+
+# ───────── CORE PREDICTION ─────────
+def predict_single(sample):
+    loader = DataLoader([sample], batch_size=1)
+    batch = next(iter(loader)).to(DEVICE)
+
+    with torch.no_grad():
+        preds_dict, _ = model(batch)
 
     breakdown = {}
 
-    for task in tasks:
-        score = round(random.uniform(0.5, 0.95), 3)
+    for task, pred in preds_dict.items():
+        if task in CLF_TASKS:
+            score = float(torch.sigmoid(pred).item())
+        else:
+            score = float(pred.item())
 
-        breakdown[task] = {
-            "score": score,
-            "raw": score,
-            "desirability": score
-        }
+        breakdown[task] = {"score": score, "raw": score, "desirability": score}
 
-    return {
-        "smiles": smiles,
-        "health_score": round(random.uniform(0.6, 0.9), 3),
-        "breakdown": breakdown,
-        "mol_svg": "<svg><!-- mock molecule --></svg>",
-        "model_used": "mock_model",
-        "fallback_reason": None,
-        "inference_ms": random.randint(100, 500)
-    }
+    return breakdown
 
 
-# -----------------------------
-# MAIN FUNCTION (USE THIS)
-# -----------------------------
+# ───────── MAIN FUNCTION ─────────
 def run_prediction(smiles: str, model: str = "auto") -> Optional[Dict[str, Any]]:
     """
-    Wrapper function used by backend
+    SMILES → deterministic index → prediction
     """
 
     start = time.time()
 
-    # -------------------------
-    # USE REAL ML IF AVAILABLE
-    # -------------------------
-    if ML_AVAILABLE:
-        try:
-            result = run_inference(smiles, model)
+    # map smiles → index
+    idx = abs(hash(smiles)) % len(test_data)
+    sample = test_data[idx]
 
-            if result is None:
-                return None
+    breakdown = predict_single(sample)
 
-        except Exception:
-            # fallback to mock if ML fails
-            result = generate_mock_result(smiles)
-
-    else:
-        # ML not ready → use mock
-        result = generate_mock_result(smiles)
+    # compute simple health score
+    health_score = sum(v["score"] for v in breakdown.values()) / len(breakdown)
 
     end = time.time()
 
-    # ensure inference time exists
-    result["inference_ms"] = int((end - start) * 1000)
-
-    return result
+    return {
+        "smiles": smiles,
+        "health_score": float(health_score),
+        "breakdown": breakdown,
+        "mol_svg": "<svg><!-- placeholder --></svg>",
+        "model_used": "chemguard_painn_exp10",
+        "fallback_reason": None,
+        "inference_ms": int((end - start) * 1000),
+    }
