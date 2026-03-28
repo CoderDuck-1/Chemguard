@@ -10,6 +10,12 @@ import torch
 from experiments.runall3d_exp import build_model
 from torch_geometric.loader import DataLoader
 
+try:
+    from ml.inference import run_inference  # type: ignore
+    ML_AVAILABLE = True
+except Exception:
+    ML_AVAILABLE = False
+
 # ───────── CONFIG ─────────
 MODEL_PATH = "ml/results/best_model10.pt"
 TEST_DATA_PATH = "ml/graphs_3d_test.pt"

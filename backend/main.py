@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .database import engine, Base
-from .routers import predict, batch
+from .routers import predict, batch, history, health
 
 # -----------------------------
 # CREATE APP
@@ -32,6 +32,8 @@ def startup():
 # -----------------------------
 app.include_router(predict.router)
 app.include_router(batch.router)
+app.include_router(history.router)
+app.include_router(health.router)
 
 # -----------------------------
 # ROOT (OPTIONAL)
