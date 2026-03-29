@@ -2,8 +2,8 @@
 ChemGuard – Property Bars Component
 """
 import reflex as rx
-from Front_end.state  import AppState, BreakdownItem
-from Front_end.styles import TEXT_PRIMARY, TEXT_SECONDARY, RED, YELLOW, GREEN
+from ..state import AppState, BreakdownItem
+from ..styles import TEXT_PRIMARY, TEXT_SECONDARY, RED, YELLOW, GREEN
 
 
 def _score_color_var(score_var) -> rx.Var:

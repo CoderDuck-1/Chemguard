@@ -2,8 +2,8 @@
 
 import reflex as rx
 
-from Front_end.state import AppState, BatchResultItem, HistoryItem
-from Front_end.styles import (
+from ..state import AppState, BatchResultItem, HistoryItem
+from ..styles import (
     BORDER,
     GREEN,
     NEON_BLUE,

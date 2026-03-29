@@ -2,8 +2,8 @@
 ChemGuard – Fallback Badge Component
 """
 import reflex as rx
-from Front_end.state  import AppState
-from Front_end.styles import YELLOW
+from ..state import AppState
+from ..styles import YELLOW
 
 
 def fallback_badge() -> rx.Component:

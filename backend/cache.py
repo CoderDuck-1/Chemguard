@@ -1,17 +1,26 @@
 import os
 import json
-import redis
+
+try:
+    import redis
+except Exception:
+    redis = None
 
 
 # -----------------------------
 # CONNECT TO REDIS
 # -----------------------------
-REDIS_URL = os.getenv("REDIS_URL")
+REDIS_URL = os.getenv("REDIS_URL", "").strip()
+_redis_client = None
 
-if not REDIS_URL:
-    raise ValueError("REDIS_URL not set in environment")
+if redis is not None and REDIS_URL:
+    try:
+        _redis_client = redis.Redis.from_url(REDIS_URL, decode_responses=True)
+        _redis_client.ping()
+    except Exception:
+        _redis_client = None
 
-r = redis.Redis.from_url(REDIS_URL, decode_responses=True)
+r = _redis_client
 
 
 # -----------------------------
@@ -21,6 +30,9 @@ def get_cached(smiles: str) -> dict | None:
     """
     Check if SMILES result exists in Redis
     """
+
+    if r is None:
+        return None
 
     key = f"smiles:{smiles}"
 
@@ -39,6 +51,9 @@ def set_cached(smiles: str, result: dict, ttl: int = 86400):
     Store prediction result in Redis
     """
 
+    if r is None:
+        return
+
     key = f"smiles:{smiles}"
 
     r.setex(
@@ -56,6 +71,9 @@ def set_batch_progress(job_id: str, completed: int, total: int):
     Store batch progress for frontend polling
     """
 
+    if r is None:
+        return
+
     key = f"batch:{job_id}:progress"
 
     r.setex(
@@ -72,6 +90,9 @@ def get_batch_progress(job_id: str) -> dict | None:
     """
     Get batch progress
     """
+
+    if r is None:
+        return None
 
     key = f"batch:{job_id}:progress"
 

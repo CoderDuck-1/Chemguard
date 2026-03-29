@@ -2,8 +2,8 @@
 ChemGuard – Progress Bar Component
 """
 import reflex as rx
-from Front_end.state  import AppState
-from Front_end.styles import NEON_BLUE, NEON_PURPLE, TEXT_SECONDARY
+from ..state import AppState
+from ..styles import NEON_BLUE, NEON_PURPLE, TEXT_SECONDARY
 
 
 def progress_bar() -> rx.Component:

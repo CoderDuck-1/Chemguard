@@ -2,9 +2,9 @@
 
 import reflex as rx
 
-from Front_end.components.results_table import history_table
-from Front_end.state import AppState
-from Front_end.styles import (
+from ..components.results_table import history_table
+from ..state import AppState
+from ..styles import (
     BORDER,
     BTN_SECONDARY,
     NEON_BLUE,

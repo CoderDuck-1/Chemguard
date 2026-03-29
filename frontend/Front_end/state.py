@@ -4,12 +4,53 @@ from __future__ import annotations
 
 import asyncio
 import os
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 import reflex as rx
+from dotenv import load_dotenv
 
-API_URL = os.getenv("API_URL", "http://localhost:8000").rstrip("/")
+
+def _load_local_env() -> None:
+    """Load frontend env files when running Reflex from the frontend directory."""
+    state_dir = Path(__file__).resolve().parent
+    frontend_dir = state_dir.parent
+    repo_root = frontend_dir.parent
+
+    for env_path in (
+        frontend_dir / ".env",
+        state_dir / ".env",
+        repo_root / ".env",
+    ):
+        if env_path.exists():
+            load_dotenv(env_path, override=False)
+
+
+_load_local_env()
+
+
+def _normalize_api_url(raw_url: str) -> str:
+    """Prefer IPv4 loopback for local FastAPI calls from the Reflex backend."""
+    parsed = urlsplit(raw_url.strip())
+    if parsed.hostname != "localhost":
+        return raw_url.rstrip("/")
+
+    netloc = "127.0.0.1"
+    if parsed.port is not None:
+        netloc = f"{netloc}:{parsed.port}"
+    if parsed.username:
+        auth = parsed.username
+        if parsed.password:
+            auth = f"{auth}:{parsed.password}"
+        netloc = f"{auth}@{netloc}"
+
+    return urlunsplit((parsed.scheme, netloc, parsed.path, parsed.query, parsed.fragment)).rstrip("/")
+
+
+API_URL = _normalize_api_url(os.getenv("API_URL", "http://127.0.0.1:8000"))
+BACKEND_UNREACHABLE_MESSAGE = f"Cannot reach the backend at {API_URL}."
 
 
 def _error_message_from_response(response: httpx.Response, fallback: str) -> str:
@@ -479,7 +520,7 @@ class AppState(rx.State):
         except httpx.TimeoutException:
             self.error = "The prediction request took too long. Please try again."
         except httpx.ConnectError:
-            self.error = "Cannot reach the backend at http://localhost:8000."
+            self.error = BACKEND_UNREACHABLE_MESSAGE
         except Exception:
             self.error = "An unexpected error occurred while fetching the prediction."
         finally:
@@ -536,7 +577,7 @@ class AppState(rx.State):
             self.batch_error = "The batch request timed out. Please try again."
         except httpx.ConnectError:
             self.batch_status = "failed"
-            self.batch_error = "Cannot reach the backend at http://localhost:8000."
+            self.batch_error = BACKEND_UNREACHABLE_MESSAGE
         except Exception:
             self.batch_status = "failed"
             self.batch_error = "An unexpected error occurred while starting the batch job."
@@ -577,7 +618,7 @@ class AppState(rx.State):
             self.batch_error = "The file upload timed out. Please try again."
         except httpx.ConnectError:
             self.batch_status = "failed"
-            self.batch_error = "Cannot reach the backend at http://localhost:8000."
+            self.batch_error = BACKEND_UNREACHABLE_MESSAGE
         except Exception:
             self.batch_status = "failed"
             self.batch_error = "An unexpected error occurred while uploading the CSV."
@@ -742,7 +783,7 @@ class AppState(rx.State):
         except httpx.TimeoutException:
             self.history_error = "Loading history took too long. Please try again."
         except httpx.ConnectError:
-            self.history_error = "Cannot reach the backend at http://localhost:8000."
+            self.history_error = BACKEND_UNREACHABLE_MESSAGE
         except Exception:
             self.history_error = "An unexpected error occurred while loading history."
         finally:
@@ -779,7 +820,7 @@ class AppState(rx.State):
         except httpx.TimeoutException:
             self.history_error = "Loading prediction details took too long. Please try again."
         except httpx.ConnectError:
-            self.history_error = "Cannot reach the backend at http://localhost:8000."
+            self.history_error = BACKEND_UNREACHABLE_MESSAGE
         except Exception:
             self.history_error = "An unexpected error occurred while loading prediction details."
         finally:
@@ -813,7 +854,7 @@ class AppState(rx.State):
         except httpx.TimeoutException:
             self.health_error = "Health check timed out. Please try again."
         except httpx.ConnectError:
-            self.health_error = "Cannot reach the backend at http://localhost:8000."
+            self.health_error = BACKEND_UNREACHABLE_MESSAGE
         except Exception:
             self.health_error = "An unexpected error occurred while loading health status."
         finally:

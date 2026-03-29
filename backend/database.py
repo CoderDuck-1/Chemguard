@@ -8,14 +8,12 @@ from sqlalchemy.orm import sessionmaker, declarative_base
 
 env_path = Path(__file__).resolve().parent / ".env"
 load_dotenv(dotenv_path=env_path)
+default_sqlite_path = Path(__file__).resolve().parent.parent / "test.db"
 
 # -----------------------------
 # DATABASE URL
 # -----------------------------
-DATABASE_URL = os.getenv("DATABASE_URL")
-
-if not DATABASE_URL:
-    raise ValueError("DATABASE_URL is not set in environment variables")
+DATABASE_URL = os.getenv("DATABASE_URL") or f"sqlite:///{default_sqlite_path.as_posix()}"
 
 
 # -----------------------------
@@ -24,6 +22,7 @@ if not DATABASE_URL:
 engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,   # prevents stale connections
+    connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {},
 )
 
 

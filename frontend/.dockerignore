@@ -1,7 +1,0 @@
-.states
-.web
-__pycache__
-uploaded_files
-*.pyc
-*.pyo
-*.pyd

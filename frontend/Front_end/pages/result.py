@@ -2,17 +2,17 @@
 ChemGuard – Result Page  /result
 """
 import reflex as rx
-from Front_end.state  import AppState
-from Front_end.styles import (
+from ..state import AppState
+from ..styles import (
     PAGE_STYLE,
     TEXT_PRIMARY, TEXT_SECONDARY,
     NEON_BLUE, NEON_PURPLE, NEON_CYAN, BORDER,
     BTN_SECONDARY,
 )
-from Front_end.components.score_gauge    import score_card
-from Front_end.components.property_bars  import property_bars
-from Front_end.components.mol_viewer     import mol_viewer
-from Front_end.components.fallback_badge import fallback_badge
+from ..components.score_gauge import score_card
+from ..components.property_bars import property_bars
+from ..components.mol_viewer import mol_viewer
+from ..components.fallback_badge import fallback_badge
 
 
 def _navbar() -> rx.Component:

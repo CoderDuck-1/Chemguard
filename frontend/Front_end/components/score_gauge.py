@@ -2,8 +2,8 @@
 ChemGuard – Score Gauge Component
 """
 import reflex as rx
-from Front_end.state  import AppState
-from Front_end.styles import TEXT_PRIMARY, TEXT_SECONDARY
+from ..state import AppState
+from ..styles import TEXT_PRIMARY, TEXT_SECONDARY
 
 CIRCUMFERENCE = 2 * 3.14159 * 80  # r=80 → ~502.65
 

@@ -2,10 +2,10 @@
 
 import reflex as rx
 
-from Front_end.components.progress_bar import progress_bar
-from Front_end.components.results_table import batch_results_table
-from Front_end.state import AppState
-from Front_end.styles import (
+from ..components.progress_bar import progress_bar
+from ..components.results_table import batch_results_table
+from ..state import AppState
+from ..styles import (
     BORDER,
     BTN_PRIMARY,
     GLASS_CARD,

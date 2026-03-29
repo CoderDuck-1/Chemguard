@@ -2,8 +2,8 @@
 
 import reflex as rx
 
-from Front_end.state import AppState
-from Front_end.styles import (
+from ..state import AppState
+from ..styles import (
     BORDER,
     BTN_PRIMARY,
     BTN_SECONDARY,

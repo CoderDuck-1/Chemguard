@@ -3,10 +3,10 @@ ChemGuard – Main Reflex Application Entry Point
 """
 import reflex as rx
 
-from Front_end.pages.home    import home_page
-from Front_end.pages.result  import result_page
-from Front_end.pages.batch   import batch_page
-from Front_end.pages.history import history_page
+from .pages.home import home_page
+from .pages.result import result_page
+from .pages.batch import batch_page
+from .pages.history import history_page
 
 FONTS = [
     "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap",

@@ -31,10 +31,13 @@ def health_check():
     # -----------------------------
     # REDIS CHECK
     # -----------------------------
-    try:
-        r.ping()
-        status["redis"] = "ok"
-    except Exception:
-        status["redis"] = "error"
+    if r is None:
+        status["redis"] = "disabled"
+    else:
+        try:
+            r.ping()
+            status["redis"] = "ok"
+        except Exception:
+            status["redis"] = "error"
 
     return status

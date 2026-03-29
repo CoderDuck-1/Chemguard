@@ -2,8 +2,8 @@
 
 import reflex as rx
 
-from Front_end.state import AppState
-from Front_end.styles import BORDER, TEXT_PRIMARY, TEXT_SECONDARY
+from ..state import AppState
+from ..styles import BORDER, TEXT_PRIMARY, TEXT_SECONDARY
 
 
 def _alert_card(alert) -> rx.Component:
