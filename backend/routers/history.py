@@ -30,6 +30,7 @@ def get_history(
             "id": r.id,
             "smiles": r.smiles,
             "health_score": r.health_score,
+            "toxicity_score": r.full_response.get("toxicity_score", r.health_score),
             "model_used": r.model_used,
             "created_at": r.created_at
         }

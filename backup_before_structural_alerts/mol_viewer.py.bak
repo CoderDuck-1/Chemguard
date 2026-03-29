@@ -1,0 +1,41 @@
+"""
+ChemGuard – Molecule SVG Viewer Component
+"""
+import reflex as rx
+from Front_end.state  import AppState
+from Front_end.styles import TEXT_SECONDARY, BORDER
+
+
+def mol_viewer() -> rx.Component:
+    return rx.box(
+        rx.cond(
+            AppState.mol_svg != "",
+            rx.box(
+                rx.html(AppState.mol_svg),
+                display="flex",
+                justify_content="center",
+                align_items="center",
+                padding="12px",
+            ),
+            rx.box(
+                rx.icon("flask-conical", size=48, color="rgba(255,255,255,0.15)"),
+                rx.text(
+                    "No molecule structure available",
+                    font_size="13px",
+                    color=TEXT_SECONDARY,
+                    margin_top="12px",
+                ),
+                display="flex",
+                flex_direction="column",
+                align_items="center",
+                justify_content="center",
+                height="200px",
+            ),
+        ),
+        background="rgba(255,255,255,0.05)",
+        backdrop_filter="blur(12px)",
+        border=f"1px solid {BORDER}",
+        border_radius="16px",
+        overflow="hidden",
+        padding="8px",
+    )

@@ -1,0 +1,18 @@
+version: "3.9"
+services:
+  frontend:
+    build: .
+    ports:
+      - "3000:3000"
+      - "8080:8080"
+    environment:
+      - API_URL=${API_URL:-http://backend:8000}
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  backend:
+    image: your-chemguard-backend:latest
+    ports:
+      - "8000:8000"
+    restart: unless-stopped

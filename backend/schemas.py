@@ -24,6 +24,15 @@ class PropertyScore(BaseModel):
     desirability: float
 
 
+class StructuralAlert(BaseModel):
+    name: str
+    risk_type: str
+    linked_endpoints: List[str]
+    severity: str
+    explanation: str
+    atom_indices: List[int]
+
+
 # -----------------------------
 # Prediction Response
 # -----------------------------
@@ -32,11 +41,13 @@ class PredictResponse(BaseModel):
     smiles: str
 
     health_score: float
+    toxicity_score: float
 
     # supports dynamic tasks (8 + tox21)
     breakdown: Dict[str, PropertyScore]
 
     mol_svg: str
+    structural_alerts: List[StructuralAlert] = []
 
     model_used: str
     fallback_reason: Optional[str] = None
@@ -70,6 +81,7 @@ class HistoryItem(BaseModel):
     id: str
     smiles: str
     health_score: float
+    toxicity_score: Optional[float] = None
     created_at: datetime
 
 
