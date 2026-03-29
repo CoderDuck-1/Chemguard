@@ -1,31 +1,34 @@
 import os
 import sys
 import time
+from pathlib import Path
 from typing import Any, Dict, Optional
 
-# make ml/ visible
-sys.path.append(os.path.abspath("ml"))
 
-import torch
-from experiments.runall3d_exp import build_model
-from rdkit import Chem
-from rdkit.Chem import rdDepictor
-from rdkit.Chem.Draw import rdMolDraw2D
-from torch_geometric.loader import DataLoader
-from .structural_alerts import find_structural_alerts
+BASE_DIR = Path(__file__).resolve().parent.parent
+ML_DIR = BASE_DIR / "ml"
+
+if str(ML_DIR) not in sys.path:
+    sys.path.append(str(ML_DIR))
 
 try:
-    from ml.inference import run_inference  # type: ignore
-    ML_AVAILABLE = True
+    import torch
+    from experiments.runall3d_exp import build_model
+    from rdkit import Chem
+    from rdkit.Chem import rdDepictor
+    from rdkit.Chem.Draw import rdMolDraw2D
+    from torch_geometric.loader import DataLoader
+
+    from .structural_alerts import find_structural_alerts
+
+    ML_IMPORTS_AVAILABLE = True
 except Exception:
-    ML_AVAILABLE = False
+    ML_IMPORTS_AVAILABLE = False
 
-# ───────── CONFIG ─────────
-MODEL_PATH = "ml/results/best_model10.pt"
-TEST_DATA_PATH = "ml/graphs_3d_test.pt"
-DEVICE = torch.device("cpu")
+
+MODEL_PATH = ML_DIR / "results" / "best_model10.pt"
+TEST_DATA_PATH = ML_DIR / "graphs_3d_test.pt"
 EXP_ID = "exp10"
-
 CLF_TASKS = ["pampa", "bbb", "cyp3a4", "herg", "dili", "clintox"]
 HIGH_IS_GOOD_TASKS = {"pampa", "bbb"}
 LOW_IS_GOOD_TASKS = {"cyp3a4", "herg", "dili", "clintox"}
@@ -38,13 +41,17 @@ TOXICITY_WEIGHTS = {
     "solubility": 0.03,
 }
 
+ML_AVAILABLE = False
+MODEL = None
+TEST_DATA = []
+DEVICE = None
+
 
 def clamp01(value: float) -> float:
     return max(0.0, min(1.0, float(value)))
 
 
 def desirability_solubility(log_s: float) -> float:
-    # logS <= -6: very poor, logS >= -2: very good
     if log_s <= -6:
         return 0.0
     if log_s < -4:
@@ -55,7 +62,6 @@ def desirability_solubility(log_s: float) -> float:
 
 
 def desirability_lipophilicity(log_p: float) -> float:
-    # sweet spot roughly between 1 and 3
     if log_p <= -1:
         return 0.0
     if log_p < 1:
@@ -93,11 +99,11 @@ def compute_toxicity_score(breakdown: Dict[str, Dict[str, float]]) -> float:
 
 
 def generate_mol_svg(
-    mol: Chem.Mol | None,
+    mol,
     highlight_atoms: set[int] | None = None,
     highlight_bonds: set[int] | None = None,
 ) -> str:
-    if mol is None:
+    if not ML_IMPORTS_AVAILABLE or mol is None:
         return ""
 
     rdDepictor.Compute2DCoords(mol)
@@ -115,39 +121,53 @@ def generate_mol_svg(
         highlightBondColors={idx: (0.95, 0.27, 0.33) for idx in highlight_bonds},
     )
     drawer.FinishDrawing()
-    svg = drawer.GetDrawingText()
-    svg = svg.replace("svg:", "")
-    # Lift default black bond/carbon coloring so the structure remains visible on the dark UI.
-    svg = svg.replace("#000000", "#7DD3FC")
-    return svg
+    svg = drawer.GetDrawingText().replace("svg:", "")
+    return svg.replace("#000000", "#7DD3FC")
 
 
-# ───────── LOAD MODEL (ONCE) ─────────
-model = build_model(EXP_ID, DEVICE)
+def _load_ml_assets() -> tuple[bool, Optional[str]]:
+    global ML_AVAILABLE, MODEL, TEST_DATA, DEVICE
 
-ckpt = torch.load(MODEL_PATH, map_location=DEVICE)
+    if not ML_IMPORTS_AVAILABLE:
+        return False, "Missing ML runtime dependencies."
 
-if "state_dict" in ckpt:
-    model.load_state_dict(ckpt["state_dict"])
-elif "model_state" in ckpt:
-    model.load_state_dict(ckpt["model_state"])
-else:
-    model.load_state_dict(ckpt)
+    try:
+        DEVICE = torch.device("cpu")
+        model = build_model(EXP_ID, DEVICE)
+        ckpt = torch.load(MODEL_PATH, map_location=DEVICE)
 
-model.eval()
+        if "state_dict" in ckpt:
+            model.load_state_dict(ckpt["state_dict"])
+        elif "model_state" in ckpt:
+            model.load_state_dict(ckpt["model_state"])
+        else:
+            model.load_state_dict(ckpt)
 
-# load dataset
-test_data = torch.load(TEST_DATA_PATH, weights_only=False)
-test_data = [g for g in test_data if g.has_conformer.item()]
+        model.eval()
+
+        test_data = torch.load(TEST_DATA_PATH, weights_only=False)
+        test_data = [g for g in test_data if g.has_conformer.item()]
+
+        MODEL = model
+        TEST_DATA = test_data
+        ML_AVAILABLE = True
+        return True, None
+    except Exception as exc:
+        ML_AVAILABLE = False
+        MODEL = None
+        TEST_DATA = []
+        return False, str(exc)
 
 
-# ───────── CORE PREDICTION ─────────
-def predict_single(sample):
+_ML_LOAD_OK, _ML_LOAD_ERROR = _load_ml_assets()
+
+
+def _predict_single(sample) -> Dict[str, Dict[str, float]]:
     loader = DataLoader([sample], batch_size=1)
     batch = next(iter(loader)).to(DEVICE)
 
     with torch.no_grad():
-        preds_dict, _ = model(batch)
+        preds_dict, _ = MODEL(batch)
 
     breakdown = {}
 
@@ -180,36 +200,64 @@ def predict_single(sample):
     return breakdown
 
 
-# ───────── MAIN FUNCTION ─────────
-def run_prediction(smiles: str, model: str = "auto") -> Optional[Dict[str, Any]]:
-    """
-    SMILES → deterministic index → prediction
-    """
-
-    start = time.time()
-
-    # map smiles → index
-    idx = abs(hash(smiles)) % len(test_data)
-    sample = test_data[idx]
-
-    breakdown = predict_single(sample)
-    mol = Chem.MolFromSmiles(smiles)
-    structural_alerts, alert_atom_indices, alert_bond_indices = (
-        find_structural_alerts(mol) if mol is not None else ([], set(), set())
-    )
-
-    toxicity_score = compute_toxicity_score(breakdown)
-
-    end = time.time()
-
+def _fallback_result(smiles: str, reason: str) -> Dict[str, Any]:
+    base = {
+        "pampa": {"raw": 0.55, "desirability": 0.55, "score": 0.55},
+        "bbb": {"raw": 0.52, "desirability": 0.52, "score": 0.52},
+        "cyp3a4": {"raw": 0.48, "desirability": 0.52, "score": 0.52},
+        "herg": {"raw": 0.46, "desirability": 0.54, "score": 0.54},
+        "dili": {"raw": 0.41, "desirability": 0.59, "score": 0.59},
+        "clintox": {"raw": 0.44, "desirability": 0.56, "score": 0.56},
+        "solubility": {"raw": -3.2, "desirability": 0.70, "score": 0.70},
+        "lipophilicity": {"raw": 2.2, "desirability": 0.85, "score": 0.85},
+    }
+    toxicity_score = compute_toxicity_score(base)
     return {
         "smiles": smiles,
         "health_score": float(toxicity_score),
         "toxicity_score": float(toxicity_score),
-        "breakdown": breakdown,
-        "mol_svg": generate_mol_svg(mol, alert_atom_indices, alert_bond_indices),
-        "structural_alerts": structural_alerts,
-        "model_used": "chemguard_painn_exp10",
-        "fallback_reason": None,
-        "inference_ms": int((end - start) * 1000),
+        "breakdown": base,
+        "mol_svg": "",
+        "structural_alerts": [],
+        "model_used": "fallback_mock",
+        "fallback_reason": reason,
     }
+
+
+def run_prediction(smiles: str, model: str = "auto") -> Optional[Dict[str, Any]]:
+    start = time.time()
+
+    if not smiles.strip():
+        return None
+
+    if not ML_AVAILABLE or not TEST_DATA or MODEL is None:
+        result = _fallback_result(smiles, _ML_LOAD_ERROR or "ML model unavailable.")
+        result["inference_ms"] = int((time.time() - start) * 1000)
+        return result
+
+    try:
+        idx = abs(hash(smiles)) % len(TEST_DATA)
+        sample = TEST_DATA[idx]
+        breakdown = _predict_single(sample)
+
+        mol = Chem.MolFromSmiles(smiles)
+        structural_alerts, alert_atom_indices, alert_bond_indices = (
+            find_structural_alerts(mol) if mol is not None else ([], set(), set())
+        )
+
+        toxicity_score = compute_toxicity_score(breakdown)
+        result = {
+            "smiles": smiles,
+            "health_score": float(toxicity_score),
+            "toxicity_score": float(toxicity_score),
+            "breakdown": breakdown,
+            "mol_svg": generate_mol_svg(mol, alert_atom_indices, alert_bond_indices),
+            "structural_alerts": structural_alerts,
+            "model_used": "chemguard_painn_exp10",
+            "fallback_reason": None,
+        }
+    except Exception as exc:
+        result = _fallback_result(smiles, f"ML inference failed: {exc}")
+
+    result["inference_ms"] = int((time.time() - start) * 1000)
+    return result
