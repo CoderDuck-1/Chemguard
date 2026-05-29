@@ -1,5 +1,6 @@
-import os
 import json
+import os
+from typing import Any
 
 try:
     import redis
@@ -7,20 +8,42 @@ except Exception:
     redis = None
 
 
-# -----------------------------
-# CONNECT TO REDIS
-# -----------------------------
-REDIS_URL = os.getenv("REDIS_URL", "").strip()
+REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0").strip()
 _redis_client = None
 
-if redis is not None and REDIS_URL:
+
+def get_redis() -> Any:
+    """Return a working Redis client when available."""
+
+    global _redis_client
+
+    if redis is None or not REDIS_URL:
+        return None
+
+    if _redis_client is not None:
+        try:
+            _redis_client.ping()
+            return _redis_client
+        except Exception:
+            _redis_client = None
+
     try:
-        _redis_client = redis.Redis.from_url(REDIS_URL, decode_responses=True)
-        _redis_client.ping()
+        candidate = redis.Redis.from_url(
+            REDIS_URL,
+            decode_responses=True,
+            socket_connect_timeout=1,
+            socket_timeout=1,
+        )
+        candidate.ping()
+        _redis_client = candidate
+        return _redis_client
     except Exception:
         _redis_client = None
+        return None
 
-r = _redis_client
+
+def is_redis_available() -> bool:
+    return get_redis() is not None
 
 
 # -----------------------------
@@ -31,12 +54,13 @@ def get_cached(smiles: str) -> dict | None:
     Check if SMILES result exists in Redis
     """
 
-    if r is None:
+    client = get_redis()
+    if client is None:
         return None
 
     key = f"smiles:{smiles}"
 
-    data = r.get(key)
+    data = client.get(key)
 
     if data:
         return json.loads(data)
@@ -51,12 +75,13 @@ def set_cached(smiles: str, result: dict, ttl: int = 86400):
     Store prediction result in Redis
     """
 
-    if r is None:
+    client = get_redis()
+    if client is None:
         return
 
     key = f"smiles:{smiles}"
 
-    r.setex(
+    client.setex(
         key,
         ttl,  # time to live
         json.dumps(result)
@@ -71,12 +96,13 @@ def set_batch_progress(job_id: str, completed: int, total: int):
     Store batch progress for frontend polling
     """
 
-    if r is None:
+    client = get_redis()
+    if client is None:
         return
 
     key = f"batch:{job_id}:progress"
 
-    r.setex(
+    client.setex(
         key,
         172800,  # 48 hours
         json.dumps({
@@ -91,12 +117,13 @@ def get_batch_progress(job_id: str) -> dict | None:
     Get batch progress
     """
 
-    if r is None:
+    client = get_redis()
+    if client is None:
         return None
 
     key = f"batch:{job_id}:progress"
 
-    data = r.get(key)
+    data = client.get(key)
 
     if data:
         return json.loads(data)

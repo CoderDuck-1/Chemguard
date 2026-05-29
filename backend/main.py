@@ -3,18 +3,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from .database import engine, Base
 from .routers import predict, batch, history, health
 
-# -----------------------------
-# CREATE APP
-# -----------------------------
-app = FastAPI(
-    title="ChemGuard API",
-    version="1.0.0"
-)
-
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # allow all (hackathon safe)
+    # -----------------------------
+    # CREATE APP
+    # -----------------------------
+    app = FastAPI(
+        title="ChemGuard API",
+        version="1.0.0"
+    )
+    
+    
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],  # allow all (hackathon safe)
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

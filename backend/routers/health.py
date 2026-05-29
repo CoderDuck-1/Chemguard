@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from sqlalchemy import text
 
 from ..database import engine
-from ..cache import r
+from ..cache import get_redis
 from ..inference_client import ML_AVAILABLE
 
 
@@ -31,11 +31,12 @@ def health_check():
     # -----------------------------
     # REDIS CHECK
     # -----------------------------
-    if r is None:
+    client = get_redis()
+    if client is None:
         status["redis"] = "disabled"
     else:
         try:
-            r.ping()
+            client.ping()
             status["redis"] = "ok"
         except Exception:
             status["redis"] = "error"
